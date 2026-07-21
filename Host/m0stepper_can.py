@@ -12,8 +12,8 @@ m0stepper CAN 上位机通信库
 
     motor.enable()                    # 使能
     motor.set_speed(60)               # 正转 60 RPM
-    motor.move_to(90)                 # 转到 90°
-    motor.move_to_multi(90, 3, 60)    # 3圈90°, 限速 60 RPM
+    motor.move_to(90)                 # 就近到 90°
+    motor.move_abs(90, 3, 60)         # 绝对: 3圈90°, 限速 60 RPM
     motor.stop()                      # 停止
     motor.disable()                   # 失能
 
@@ -200,15 +200,15 @@ class M0Stepper:
 
     def move_to(self, angle_deg: float, max_rpm: float = 0):
         """
-        单圈位置控制 (闭环 P)
+        单圈就近位置控制 (闭环 P, 最多走 180°)
 
         Args:
             angle_deg: 目标角度 0°~360°
             max_rpm:   最大转速 (0=默认45RPM)
         """
-        self.move_to_multi(angle_deg, turns=0, max_rpm=max_rpm)
+        self.move_abs(angle_deg, turns=0, max_rpm=max_rpm)
 
-    def move_to_multi(self, angle_deg: float, turns: int = 0, max_rpm: float = 45):
+    def move_abs(self, angle_deg: float, turns: int = 0, max_rpm: float = 45):
         """
         多圈位置控制 (闭环 P)
 
