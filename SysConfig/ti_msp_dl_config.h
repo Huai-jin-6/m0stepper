@@ -155,18 +155,14 @@ bool SYSCFG_DL_SYSCTL_SYSPLL_init(void);
 
 
 
+
+
 /* Port definition for Pin Group LED */
 #define LED_PORT                                                         (GPIOA)
 
 /* Defines for LED22: GPIOA.0 with pinCMx 1 on package pin 1 */
 #define LED_LED22_PIN                                            (DL_GPIO_PIN_0)
 #define LED_LED22_IOMUX                                           (IOMUX_PINCM1)
-/* Port definition for Pin Group SPI_CS */
-#define SPI_CS_PORT                                                      (GPIOB)
-
-/* Defines for SPI_CS0: GPIOB.6 with pinCMx 23 on package pin 20 */
-#define SPI_CS_SPI_CS0_PIN                                       (DL_GPIO_PIN_6)
-#define SPI_CS_SPI_CS0_IOMUX                                     (IOMUX_PINCM23)
 /* Port definition for Pin Group STP_pins */
 #define STP_pins_PORT                                                    (GPIOA)
 
@@ -185,6 +181,12 @@ bool SYSCFG_DL_SYSCTL_SYSPLL_init(void);
 /* Defines for key: GPIOB.14 with pinCMx 31 on package pin 24 */
 #define KEY_key_PIN                                             (DL_GPIO_PIN_14)
 #define KEY_key_IOMUX                                            (IOMUX_PINCM31)
+/* Port definition for Pin Group SPI_CS */
+#define SPI_CS_PORT                                                      (GPIOB)
+
+/* Defines for SPI_CS0: GPIOB.6 with pinCMx 23 on package pin 20 */
+#define SPI_CS_SPI_CS0_PIN                                       (DL_GPIO_PIN_6)
+#define SPI_CS_SPI_CS0_IOMUX                                     (IOMUX_PINCM23)
 
 
 /* Defines for MCAN0 */
@@ -235,6 +237,7 @@ void SYSCFG_DL_PWM_Step_init(void);
 void SYSCFG_DL_TIMER_TICK_init(void);
 void SYSCFG_DL_UART_DEBUG_init(void);
 void SYSCFG_DL_SPI_1_init(void);
+void SYSCFG_DL_DMA_init(void);
 
 void SYSCFG_DL_MCAN0_init(void);
 

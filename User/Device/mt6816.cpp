@@ -12,13 +12,17 @@
 #include "mt6816.h"
 #include "bsp_spi.h"
 #include "bsp_gpio.h"
+#include "ti_msp_dl_config.h"
 
 #define MT6816_REG_HIGH   0x83   ///< 读 0x03：角度高 8 位
 #define MT6816_REG_LOW    0x84   ///< 读 0x04：角度低 6 位 + 状态
 
 void mt6816_init(void)
 {
-    bsp_cs_high();
+    /* PB6 手动 CS（SysConfig 可能未配此脚） */
+    DL_GPIO_initDigitalOutput(IOMUX_PINCM23);
+    DL_GPIO_setPins(GPIOB, DL_GPIO_PIN_6);
+    DL_GPIO_enableOutput(GPIOB, DL_GPIO_PIN_6);
 }
 
 void mt6816_read(MT6816_Data *data)

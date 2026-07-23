@@ -13,6 +13,7 @@
 /**
  * Import the modules used in this configuration.
  */
+const DMA    = scripting.addModule("/ti/driverlib/DMA");
 const GPIO   = scripting.addModule("/ti/driverlib/GPIO", {}, false);
 const GPIO1  = GPIO.addInstance();
 const GPIO2  = GPIO.addInstance();
@@ -64,33 +65,34 @@ pinFunction4.peripheral.$assign           = "SYSCTL";
 pinFunction4.peripheral.hfxInPin.$assign  = "PA5";
 pinFunction4.peripheral.hfxOutPin.$assign = "PA6";
 
-GPIO1.$name                         = "LED";
-GPIO1.associatedPins[0].$name       = "LED22";
-GPIO1.associatedPins[0].pin.$assign = "PA0";
+DMA.pubChanID = 2;
 
 const Board                       = scripting.addModule("/ti/driverlib/Board", {}, false);
 Board.peripheral.$assign          = "DEBUGSS";
 Board.peripheral.swclkPin.$assign = "PA20";
 Board.peripheral.swdioPin.$assign = "PA19";
 
-GPIO2.$name                          = "SPI_CS";
-GPIO2.associatedPins[0].$name        = "SPI_CS0";
-GPIO2.associatedPins[0].assignedPort = "PORTB";
-GPIO2.associatedPins[0].initialValue = "SET";
-GPIO2.associatedPins[0].pin.$assign  = "PB6";
+GPIO1.$name                         = "LED";
+GPIO1.associatedPins[0].$name       = "LED22";
+GPIO1.associatedPins[0].pin.$assign = "PA0";
 
-GPIO3.$name                         = "STP_pins";
-GPIO3.associatedPins[0].$name       = "Dir";
-GPIO3.associatedPins[0].pin.$assign = "PA27";
+GPIO2.$name                         = "STP_pins";
+GPIO2.associatedPins[0].$name       = "Dir";
+GPIO2.associatedPins[0].pin.$assign = "PA27";
 
-GPIO4.$name                         = "EN";
-GPIO4.associatedPins[0].$name       = "En_pin";
-GPIO4.associatedPins[0].pin.$assign = "PA25";
+GPIO3.$name                         = "EN";
+GPIO3.associatedPins[0].$name       = "En_pin";
+GPIO3.associatedPins[0].pin.$assign = "PA25";
 
-GPIO5.$name                         = "KEY";
-GPIO5.associatedPins[0].$name       = "key";
-GPIO5.associatedPins[0].direction   = "INPUT";
-GPIO5.associatedPins[0].pin.$assign = "PB14";
+GPIO4.$name                         = "KEY";
+GPIO4.associatedPins[0].$name       = "key";
+GPIO4.associatedPins[0].direction   = "INPUT";
+GPIO4.associatedPins[0].pin.$assign = "PB14";
+
+GPIO5.$name                          = "SPI_CS";
+GPIO5.associatedPins[0].initialValue = "SET";
+GPIO5.associatedPins[0].$name        = "SPI_CS0";
+GPIO5.associatedPins[0].pin.$assign  = "PB6";
 
 MCAN1.$name                    = "MCAN0";
 MCAN1.enableInterrupt          = true;
@@ -141,6 +143,7 @@ SPI1.peripheral.$assign                 = "SPI1";
 SPI1.peripheral.sclkPin.$assign         = "PB9";
 SPI1.peripheral.mosiPin.$assign         = "PB8";
 SPI1.peripheral.misoPin.$assign         = "PB7";
+SPI1.peripheral.cs0Pin.$assign          = "PA2";
 SPI1.sclkPinConfig.direction            = scripting.forceWrite("OUTPUT");
 SPI1.sclkPinConfig.onlyInternalResistor = scripting.forceWrite(false);
 SPI1.sclkPinConfig.passedPeripheralType = scripting.forceWrite("Digital");
@@ -194,10 +197,3 @@ UART1.rxPinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric1";
 
 const ProjectConfig              = scripting.addModule("/ti/project_config/ProjectConfig", {}, false);
 ProjectConfig.migrationCondition = true;
-
-/**
- * Pinmux solution for unlocked pins/peripherals. This ensures that minor changes to the automatic solver in a future
- * version of the tool will not impact the pinmux you originally saw.  These lines can be completely deleted in order to
- * re-solve from scratch.
- */
-SPI1.peripheral.cs0Pin.$suggestSolution = "PA2";

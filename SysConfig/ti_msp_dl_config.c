@@ -59,6 +59,7 @@ SYSCONFIG_WEAK void SYSCFG_DL_init(void)
     SYSCFG_DL_TIMER_TICK_init();
     SYSCFG_DL_UART_DEBUG_init();
     SYSCFG_DL_SPI_1_init();
+    SYSCFG_DL_DMA_init();
     SYSCFG_DL_MCAN0_init();
     /* Ensure backup structures have no valid state */
 	gPWM_StepBackup.backupRdy 	= false;
@@ -105,6 +106,7 @@ SYSCONFIG_WEAK void SYSCFG_DL_initPower(void)
     DL_TimerA_reset(TIMER_TICK_INST);
     DL_UART_Main_reset(UART_DEBUG_INST);
     DL_SPI_reset(SPI_1_INST);
+
     DL_MCAN_reset(MCAN0_INST);
 
     DL_GPIO_enablePower(GPIOA);
@@ -113,6 +115,7 @@ SYSCONFIG_WEAK void SYSCFG_DL_initPower(void)
     DL_TimerA_enablePower(TIMER_TICK_INST);
     DL_UART_Main_enablePower(UART_DEBUG_INST);
     DL_SPI_enablePower(SPI_1_INST);
+
     DL_MCAN_enablePower(MCAN0_INST);
     delay_cycles(POWER_STARTUP_DELAY);
 }
@@ -145,8 +148,6 @@ SYSCONFIG_WEAK void SYSCFG_DL_GPIO_init(void)
 
     DL_GPIO_initDigitalOutput(LED_LED22_IOMUX);
 
-    DL_GPIO_initDigitalOutput(SPI_CS_SPI_CS0_IOMUX);
-
     DL_GPIO_initDigitalOutput(STP_pins_Dir_IOMUX);
 
     DL_GPIO_initDigitalOutput(EN_En_pin_IOMUX);
@@ -154,6 +155,8 @@ SYSCONFIG_WEAK void SYSCFG_DL_GPIO_init(void)
     DL_GPIO_initDigitalInputFeatures(KEY_key_IOMUX,
 		 DL_GPIO_INVERSION_DISABLE, DL_GPIO_RESISTOR_NONE,
 		 DL_GPIO_HYSTERESIS_DISABLE, DL_GPIO_WAKEUP_DISABLE);
+
+    DL_GPIO_initDigitalOutput(SPI_CS_SPI_CS0_IOMUX);
 
     DL_GPIO_clearPins(GPIOA, LED_LED22_PIN |
 		STP_pins_Dir_PIN |
@@ -439,6 +442,11 @@ SYSCONFIG_WEAK void SYSCFG_DL_SPI_1_init(void) {
     /* Enable module */
     DL_SPI_enable(SPI_1_INST);
 }
+
+SYSCONFIG_WEAK void SYSCFG_DL_DMA_init(void){
+    DL_DMA_setPublisherChanID(DMA, DL_DMA_PUBLISHER_INDEX_0, 2);
+}
+
 
 static const DL_MCAN_ClockConfig gMCAN0ClockConf = {
     .clockSel = DL_MCAN_FCLK_SYSPLLCLK1,

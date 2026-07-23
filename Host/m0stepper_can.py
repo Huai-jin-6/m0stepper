@@ -33,6 +33,7 @@ CMD_POSITION = 0x02
 CMD_STOP     = 0x03
 CMD_ENABLE   = 0x04
 CMD_QUERY    = 0x05
+CMD_TIMED    = 0x06
 
 # 查询子码
 QUERY_ALL    = 0x00
@@ -221,6 +222,18 @@ class M0Stepper:
         p2 = turns
         p3 = int(max_rpm)
         self._send(build_can_frame(CMD_POSITION, p1, p2, p3))
+
+    def timed_move(self, angle_deg: float, duration_s: float):
+        """
+        定时转动 (匀速，open-loop)
+
+        Args:
+            angle_deg:   目标角度 0°~360°
+            duration_s:  时长 (秒)
+        """
+        p1 = int(angle_deg * 100)
+        p2 = int(duration_s * 1000)  # ms
+        self._send(build_can_frame(CMD_TIMED, p1, p2))
 
     def stop(self):
         """立即停止"""

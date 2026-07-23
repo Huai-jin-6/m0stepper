@@ -13,12 +13,12 @@
 
 void bsp_cs_high(void)
 {
-    DL_GPIO_setPins(SPI_CS_PORT, SPI_CS_SPI_CS0_PIN);
+    DL_GPIO_setPins(GPIOB, DL_GPIO_PIN_6);   // PB6
 }
 
 void bsp_cs_low(void)
 {
-    DL_GPIO_clearPins(SPI_CS_PORT, SPI_CS_SPI_CS0_PIN);
+    DL_GPIO_clearPins(GPIOB, DL_GPIO_PIN_6); // PB6
 }
 
 void bsp_dir_high(void)
