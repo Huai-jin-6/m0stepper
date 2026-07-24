@@ -1,19 +1,19 @@
 /**
  * @file main.cpp
- * @brief 步进电机 FreeRTOS 多任务分离
+ * @brief 步进电机 FreeRTOS 多任务分离 + 设备 ID 设定
  *
- * 任务架构:
- *   vMotorTask   (prio 4, 1ms):  编码器读取 + 圈数追踪 + GOTO/速度控制
- *   vCanTask     (prio 3, 1ms):  CAN 收指令 + 50ms 状态上报
- *   vMonitorTask (prio 1, 100ms): LED 闪烁 + 串口打印
+ * ID 来源: Flash 保存值 > 编译 DEFAULT_ID
+ * 改 ID: 主机发 CMD_SET_ID = 0x07，写 Flash 永久生效
  */
 
-#define MOTOR_ID  1
+#define DEFAULT_ID  2
 
 #include "main.hpp"
 #include "motor_control.hpp"
 #include "can_protocol.hpp"
+#include "bsp_can.hpp"
 #include "bsp_gpio.h"
+#include "flash_id.h"
 
 #include "FreeRTOS.h"
 #include "task.h"
@@ -23,9 +23,10 @@
 #define F2D(v) (int)(v), (int)(((v)>0?((v)-(int)(v)):-((v)-(int)(v)))*100.0f+0.5f)
 
 /* ---- 全局对象 ---- */
-static MotorControl g_motor;
-static CanProtocol  g_can(g_motor, MOTOR_ID);
-static SemaphoreHandle_t g_mutex;  // 保护 g_motor 的互斥锁
+static uint8_t        g_motorId = DEFAULT_ID;
+static MotorControl   g_motor;
+static CanProtocol   *g_can = nullptr;
+static SemaphoreHandle_t g_mutex;
 
 extern "C" void TIMA0_IRQHandler(void)
 {
@@ -69,7 +70,7 @@ static void vCanTask(void *pvParams)
     while (1)
     {
         xSemaphoreTake(g_mutex, portMAX_DELAY);
-        g_can.tick();
+        g_can->tick();
         xSemaphoreGive(g_mutex);
 
         vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(1));
@@ -92,9 +93,14 @@ static void vMonitorTask(void *pvParams)
         float angle  = g_motor.angle();
         xSemaphoreGive(g_mutex);
 
+        BspCan::Status cs;
+        bsp_can.getStatus(&cs);
+
         bsp_led_toggle();
-        bsp_uart_printf("Tgt:%d.%d Act:%d.%d Ang:%d.%02d\r\n",
-                        F1D(target), F1D(actual), F2D(angle));
+        bsp_uart_printf("Tgt:%d.%d Act:%d.%d Ang:%d.%02d CAN T%d R%d %s\r\n",
+                        F1D(target), F1D(actual), F2D(angle),
+                        (int)cs.txErrCnt, (int)cs.rxErrCnt,
+                        cs.busOff ? "OFF" : "OK");
 
         vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(100));
     }
@@ -108,11 +114,18 @@ int main()
     SYSCFG_DL_init();
     mt6816_init();
     g_motor.init();
-    g_can.init();
+
+    /* ---- 读设备 ID ---- */
+    uint8_t flashId = flash_read_id();
+    if (flashId >= 1 && flashId <= 8)
+        g_motorId = flashId;
+    bsp_uart_printf("\r\n=== Motor ID: %d ===\r\n", g_motorId);
+
+    /* ---- 启动 ---- */
+    g_can = new CanProtocol(g_motor, g_motorId);
+    g_can->init();
 
     g_mutex = xSemaphoreCreateMutex();
-
-    bsp_uart_printf("\r\n=== FreeRTOS Motor + CAN (multi-task) ===\r\n");
 
     xTaskCreate(vMotorTask,   "Motor",   512, NULL, 4, NULL);
     xTaskCreate(vCanTask,     "CAN",     512, NULL, 3, NULL);

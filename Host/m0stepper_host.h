@@ -34,6 +34,7 @@ enum {
     M0ST_CMD_ENABLE   = 0x04,
     M0ST_CMD_QUERY    = 0x05,
     M0ST_CMD_TIMED    = 0x06,
+    M0ST_CMD_SET_ID   = 0x07,
 };
 
 enum {
@@ -153,6 +154,17 @@ static inline void m0st_timed_move(uint8_t motor_id,
     uint8_t d[8];
     m0st_build(d, M0ST_CMD_TIMED,
                (int16_t)(angle_deg * 100.0f), (int16_t)(duration_s * 1000.0f), 0);
+    g_m0st_send(0x100 + motor_id, d, 8);
+}
+
+/** 设定设备 ID（写 Flash 后自动重启，掉电不丢）
+ *  @param motor_id   电机号（当前 ID）
+ *  @param new_id     新设备号 1~8
+ */
+static inline void m0st_set_id(uint8_t motor_id, uint8_t new_id)
+{
+    uint8_t d[8];
+    m0st_build(d, M0ST_CMD_SET_ID, new_id, 0, 0);
     g_m0st_send(0x100 + motor_id, d, 8);
 }
 

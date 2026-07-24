@@ -34,5 +34,9 @@ void *_sbrk(ptrdiff_t incr)
 int _isatty(int fd)
 {
     (void)fd;
-    return 1;  /* assume all fd are TTY for printf */
+    return 1;
 }
+
+void _exit(int status) { (void)status; while(1) {} }
+int  _kill(int pid, int sig) { (void)pid; (void)sig; return -1; }
+int  _getpid(void) { return 1; }

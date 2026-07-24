@@ -34,6 +34,7 @@ CMD_STOP     = 0x03
 CMD_ENABLE   = 0x04
 CMD_QUERY    = 0x05
 CMD_TIMED    = 0x06
+CMD_SET_ID   = 0x07
 
 # 查询子码
 QUERY_ALL    = 0x00
@@ -234,6 +235,14 @@ class M0Stepper:
         p1 = int(angle_deg * 100)
         p2 = int(duration_s * 1000)  # ms
         self._send(build_can_frame(CMD_TIMED, p1, p2))
+
+    def set_id(self, new_id: int):
+        """设定设备 ID（写 Flash 后重启，掉电不丢）
+
+        Args:
+            new_id: 新设备号 1~8
+        """
+        self._send(build_can_frame(CMD_SET_ID, p1=new_id))
 
     def stop(self):
         """立即停止"""

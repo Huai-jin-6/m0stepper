@@ -74,6 +74,7 @@ Board.peripheral.swdioPin.$assign = "PA19";
 
 GPIO1.$name                         = "LED";
 GPIO1.associatedPins[0].$name       = "LED22";
+GPIO1.associatedPins[0].invert      = "ENABLE";
 GPIO1.associatedPins[0].pin.$assign = "PA0";
 
 GPIO2.$name                         = "STP_pins";
@@ -84,10 +85,11 @@ GPIO3.$name                         = "EN";
 GPIO3.associatedPins[0].$name       = "En_pin";
 GPIO3.associatedPins[0].pin.$assign = "PA25";
 
-GPIO4.$name                         = "KEY";
-GPIO4.associatedPins[0].$name       = "key";
-GPIO4.associatedPins[0].direction   = "INPUT";
-GPIO4.associatedPins[0].pin.$assign = "PB14";
+GPIO4.$name                              = "KEY";
+GPIO4.associatedPins[0].$name            = "key";
+GPIO4.associatedPins[0].direction        = "INPUT";
+GPIO4.associatedPins[0].internalResistor = "PULL_UP";
+GPIO4.associatedPins[0].pin.$assign      = "PB14";
 
 GPIO5.$name                          = "SPI_CS";
 GPIO5.associatedPins[0].initialValue = "SET";
@@ -96,7 +98,6 @@ GPIO5.associatedPins[0].pin.$assign  = "PB6";
 
 MCAN1.$name                    = "MCAN0";
 MCAN1.enableInterrupt          = true;
-MCAN1.loopbackMode             = "internal";
 MCAN1.fdMode                   = false;
 MCAN1.spPercent                = 80;
 MCAN1.desiredNomRate           = 1000;

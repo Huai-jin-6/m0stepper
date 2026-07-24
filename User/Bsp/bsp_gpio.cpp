@@ -42,3 +42,19 @@ void bsp_delay_us(uint32_t us)
     for (volatile uint32_t i = 0; i < us * 60; i++)
         __asm("nop");
 }
+
+int bsp_btn_ok(void)
+{
+    /* PB14, 内部上拉: 按下=0, 松开=1 */
+    return (DL_GPIO_readPins(KEY_PORT, KEY_key_PIN) == 0) ? 0 : 1;
+}
+
+void bsp_led_on(void)
+{
+    DL_GPIO_clearPins(LED_PORT, LED_LED22_PIN);
+}
+
+void bsp_led_off(void)
+{
+    DL_GPIO_setPins(LED_PORT, LED_LED22_PIN);
+}

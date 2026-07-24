@@ -8,13 +8,6 @@
 
 #include <stdint.h>
 
-#ifndef MOTOR_ID
-  #define MOTOR_ID   1
-#endif
-
-#define CAN_ID_CMD   (0x100 + MOTOR_ID)
-#define CAN_ID_STAT  (0x200 + MOTOR_ID)
-
 /* ---- 命令码 ---- */
 enum : uint8_t {
     CMD_SPEED    = 0x01,   ///< 纯速度: p1=RPM×10
@@ -23,6 +16,7 @@ enum : uint8_t {
     CMD_ENABLE   = 0x04,   ///< 使能/失能: p1=1使能 0失能
     CMD_QUERY    = 0x05,   ///< 查询: p1=0全 1角 2速 3圈
     CMD_TIMED    = 0x06,   ///< 定时转动: p1=角度×100, p2=时长ms
+    CMD_SET_ID   = 0x07,   ///< 设设备号: p1=新ID, 写Flash后重启
 };
 
 /* ---- 状态码 ---- */
@@ -45,10 +39,13 @@ class MotorControl;  // forward
 class CanProtocol
 {
 public:
-    CanProtocol(MotorControl &motor, uint8_t id = MOTOR_ID);
+    CanProtocol(MotorControl &motor, uint8_t id);
 
     void init();       ///< 初始化 CAN + 滤波器 + 中断
     void tick();       ///< 每 1ms 调用
+
+    uint32_t cmdId()  const { return 0x100U + motorId_; }
+    uint32_t statId() const { return 0x200U + motorId_; }
 
 private:
     MotorControl &motor_;

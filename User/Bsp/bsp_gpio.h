@@ -22,6 +22,8 @@ void bsp_cs_low(void);
 void bsp_dir_high(void);
 void bsp_dir_low(void);
 void bsp_led_toggle(void);
+void bsp_led_on(void);
+void bsp_led_off(void);
 void bsp_delay_us(uint32_t us);
 
 /* 菜单按键（0=按下/1=松开，SysConfig 上拉） */

@@ -8,6 +8,8 @@
 #include "can_protocol.hpp"
 #include "motor_control.hpp"
 #include "bsp_can.hpp"
+#include "bsp_uart.h"
+#include "flash_id.h"
 #include "stepper_motor.h"
 
 CanProtocol::CanProtocol(MotorControl &motor, uint8_t id)
@@ -37,7 +39,7 @@ void CanProtocol::tick()
         rxCnt_++;
         // bsp_uart_printf CAN RX 太慢(5ms)，锁内禁用，只在定时调试时打开
 
-        if (id == CAN_ID_CMD && len >= 8 && d[7] == can_checksum(d, 7))
+        if (id == cmdId() && len >= 8 && d[7] == can_checksum(d, 7))
         {
             int16_t p1 = (d[1]<<8)|d[2], p2 = (d[3]<<8)|d[4];
 
@@ -63,8 +65,16 @@ void CanProtocol::tick()
                     break;
 
                 case CMD_ENABLE:
-                    // bsp_uart_printf CAN CMD enabled (takes 5ms in mutex)
                     stepper_enable(p1 != 0);
+                    break;
+
+                case CMD_SET_ID:
+                    if (p1 >= 1 && p1 <= 8) {
+                        flash_write_id((uint8_t)p1);
+                        bsp_uart_printf("ID changed: %d -> %d\r\n",
+                                        motorId_, p1);
+                        motorId_ = (uint8_t)p1;
+                    }
                     break;
 
                 case CMD_QUERY:
@@ -110,5 +120,5 @@ void CanProtocol::sendStatus(int16_t ang_x100, int16_t spd_x10, int16_t turns,
     tx[3] = spd_x10  >> 8;   tx[4] = spd_x10;
     tx[5] = turns     >> 8;   tx[6] = turns;
     tx[7] = can_checksum(tx, 7);
-    bsp_can.send(CAN_ID_STAT, tx, 8);
+    bsp_can.send(statId(), tx, 8);
 }
