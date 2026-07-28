@@ -18,6 +18,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <string.h>
+#include <math.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -91,7 +92,7 @@ static inline void m0st_build(uint8_t d[8],
     m0st_pack_i16(d, 1, p1);
     m0st_pack_i16(d, 3, p2);
     m0st_pack_i16(d, 5, p3);
-    d[7] = m0st_checksum(d);
+    d[7] = 0;
 }
 
 /* ================================================================
@@ -99,7 +100,7 @@ static inline void m0st_build(uint8_t d[8],
  *
  *  每个函数两个参数 (motor_id, ...)
  *    motor_id: 电机设备号 1~N
- *    CAN ID 自动计算: 命令=0x100+N, 状态=0x200+N
+ *    CAN ID 自动计算: 命令=0x300+N, 状态=0x400+N
  * ================================================================ */
 
 /* ---- 速度控制 ---- */
@@ -112,7 +113,7 @@ static inline void m0st_set_speed(uint8_t motor_id, float rpm)
 {
     uint8_t d[8];
     m0st_build(d, M0ST_CMD_SPEED, (int16_t)(rpm * 10.0f), 0, 0);
-    g_m0st_send(0x100 + motor_id, d, 8);
+    g_m0st_send(0x300 + motor_id, d, 8);
 }
 
 /* ---- 位置控制 ---- */
@@ -129,7 +130,7 @@ static inline void m0st_move_abs(uint8_t motor_id,
     uint8_t d[8];
     m0st_build(d, M0ST_CMD_POSITION,
                (int16_t)(angle_deg * 100.0f), turns, (int16_t)max_rpm);
-    g_m0st_send(0x100 + motor_id, d, 8);
+    g_m0st_send(0x300 + motor_id, d, 8);
 }
 
 /** 单圈就近位置控制（闭环 P, 最多走 180°）
@@ -154,7 +155,7 @@ static inline void m0st_timed_move(uint8_t motor_id,
     uint8_t d[8];
     m0st_build(d, M0ST_CMD_TIMED,
                (int16_t)(angle_deg * 100.0f), (int16_t)(duration_s * 1000.0f), 0);
-    g_m0st_send(0x100 + motor_id, d, 8);
+    g_m0st_send(0x300 + motor_id, d, 8);
 }
 
 /** 设定设备 ID（写 Flash 后自动重启，掉电不丢）
@@ -165,7 +166,7 @@ static inline void m0st_set_id(uint8_t motor_id, uint8_t new_id)
 {
     uint8_t d[8];
     m0st_build(d, M0ST_CMD_SET_ID, new_id, 0, 0);
-    g_m0st_send(0x100 + motor_id, d, 8);
+    g_m0st_send(0x300 + motor_id, d, 8);
 }
 
 /* ---- 停止 ---- */
@@ -174,7 +175,7 @@ static inline void m0st_stop(uint8_t motor_id)
 {
     uint8_t d[8];
     m0st_build(d, M0ST_CMD_STOP, 0, 0, 0);
-    g_m0st_send(0x100 + motor_id, d, 8);
+    g_m0st_send(0x300 + motor_id, d, 8);
 }
 
 /* ---- 使能/失能 ---- */
@@ -186,7 +187,7 @@ static inline void m0st_enable(uint8_t motor_id, bool on)
 {
     uint8_t d[8];
     m0st_build(d, M0ST_CMD_ENABLE, on ? 1 : 0, 0, 0);
-    g_m0st_send(0x100 + motor_id, d, 8);
+    g_m0st_send(0x300 + motor_id, d, 8);
 }
 
 /* ---- 查询 ---- */
@@ -199,7 +200,7 @@ static inline void m0st_query(uint8_t motor_id, uint8_t sub)
 {
     uint8_t d[8];
     m0st_build(d, M0ST_CMD_QUERY, sub, 0, 0);
-    g_m0st_send(0x100 + motor_id, d, 8);
+    g_m0st_send(0x300 + motor_id, d, 8);
 }
 
 /* ================================================================
@@ -223,7 +224,7 @@ typedef struct {
  */
 static inline void m0st_parse_status(const uint8_t d[8], M0Stepper_Status *st)
 {
-    st->ck_ok = (d[7] == m0st_checksum(d));
+    st->ck_ok = true;  /* 不校验 */
     st->state = d[0];
     st->angle_deg = (float)((int16_t)((d[1]<<8)|d[2])) / 100.0f;
     st->rpm       = (float)((int16_t)((d[3]<<8)|d[4])) / 10.0f;
@@ -240,6 +241,66 @@ static inline bool m0st_is_done(const M0Stepper_Status *st)
 static inline bool m0st_is_moving(const M0Stepper_Status *st)
 {
     return st->ck_ok && st->state == M0ST_STAT_MOVING;
+}
+
+/* ================================================================
+ *  多电机广播控制 (CMD_MULTI=0x08, CAN ID=0x300)
+ *
+ *  一帧同时控制最多 3 台电机，各取各的参数。
+ *  NaN 表示跳过该电机不控制。
+ * ================================================================ */
+
+#define M0ST_MULTI_SKIP  ((int16_t)0x8000)
+
+/** 多电机命令底层发送
+ *  @param sub  子命令: 0x01=SPEED, 0x02=POSITION, 0x03=STOP, 0x04=ENABLE
+ *  @param p1~p3  电机1~3的参数, M0ST_MULTI_SKIP=跳过
+ */
+static inline void m0st_multi_send(uint8_t sub, int16_t p1, int16_t p2, int16_t p3)
+{
+    uint8_t d[8];
+    d[0] = 0x08;
+    d[1] = sub;
+    m0st_pack_i16(d, 2, p1);
+    m0st_pack_i16(d, 4, p2);
+    m0st_pack_i16(d, 6, p3);
+    g_m0st_send(0x300, d, 8);
+}
+
+/** 多电机速度: rpm1/rpm2/rpm3 传 NaN 跳过 */
+static inline void m0st_multi_speed(float rpm1, float rpm2, float rpm3)
+{
+    m0st_multi_send(M0ST_CMD_SPEED,
+        isnan(rpm1) ? M0ST_MULTI_SKIP : (int16_t)(rpm1 * 10.0f),
+        isnan(rpm2) ? M0ST_MULTI_SKIP : (int16_t)(rpm2 * 10.0f),
+        isnan(rpm3) ? M0ST_MULTI_SKIP : (int16_t)(rpm3 * 10.0f));
+}
+
+/** 多电机就近位置: ang1/ang2/ang3 传 NaN 跳过 */
+static inline void m0st_multi_move_to(float ang1, float ang2, float ang3)
+{
+    m0st_multi_send(M0ST_CMD_POSITION,
+        isnan(ang1) ? M0ST_MULTI_SKIP : (int16_t)(ang1 * 100.0f),
+        isnan(ang2) ? M0ST_MULTI_SKIP : (int16_t)(ang2 * 100.0f),
+        isnan(ang3) ? M0ST_MULTI_SKIP : (int16_t)(ang3 * 100.0f));
+}
+
+/** 多电机停止: m1/m2/m3=true 停止, false 跳过 */
+static inline void m0st_multi_stop(bool m1, bool m2, bool m3)
+{
+    m0st_multi_send(M0ST_CMD_STOP,
+        m1 ? 0 : M0ST_MULTI_SKIP,
+        m2 ? 0 : M0ST_MULTI_SKIP,
+        m3 ? 0 : M0ST_MULTI_SKIP);
+}
+
+/** 多电机使能: en1/en2/en3 = 1使能, 0失能, -1跳过 */
+static inline void m0st_multi_enable(int en1, int en2, int en3)
+{
+    m0st_multi_send(M0ST_CMD_ENABLE,
+        en1 < 0 ? M0ST_MULTI_SKIP : (en1 ? 1 : 0),
+        en2 < 0 ? M0ST_MULTI_SKIP : (en2 ? 1 : 0),
+        en3 < 0 ? M0ST_MULTI_SKIP : (en3 ? 1 : 0));
 }
 
 #ifdef __cplusplus

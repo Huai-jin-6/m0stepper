@@ -58,9 +58,9 @@ mux12.inputSelect = "zSYSPLLMUX_HFCLK";
 
 const pinFunction4                        = system.clockTree["HFXT"];
 pinFunction4.enable                       = true;
-pinFunction4.inputFreq                    = 40;
 pinFunction4.HFCLKMonitor                 = true;
 pinFunction4.HFXTStartup                  = 10;
+pinFunction4.inputFreq                    = 40;
 pinFunction4.peripheral.$assign           = "SYSCTL";
 pinFunction4.peripheral.hfxInPin.$assign  = "PA5";
 pinFunction4.peripheral.hfxOutPin.$assign = "PA6";
@@ -86,9 +86,11 @@ GPIO3.associatedPins[0].$name       = "En_pin";
 GPIO3.associatedPins[0].pin.$assign = "PA25";
 
 GPIO4.$name                              = "KEY";
+GPIO4.port                               = "PORTB";
 GPIO4.associatedPins[0].$name            = "key";
 GPIO4.associatedPins[0].direction        = "INPUT";
 GPIO4.associatedPins[0].internalResistor = "PULL_UP";
+GPIO4.associatedPins[0].assignedPin      = "14";
 GPIO4.associatedPins[0].pin.$assign      = "PB14";
 
 GPIO5.$name                          = "SPI_CS";

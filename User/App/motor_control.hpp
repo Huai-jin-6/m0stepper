@@ -51,7 +51,7 @@ public:
 
     /* ---- 读取 ---- */
     float speed()        const { return sm_.actual_rpm; }
-    float angle()        const { return lastAngle_; }
+    float angle()        const { return lastAngle_; }   ///< 校准后角度 (0=上电位置)
     int   turns()        const { return totalTurns_; }
     float targetSpeed()  const { return targetRpm_; }
     bool  isMoving()     const { return mode_ != IDLE; }
@@ -65,6 +65,7 @@ private:
     float        lastAngle_    = 0.0f;
     int          totalTurns_   = 0;
     bool         turnsInit_    = false;
+    float        zeroOffset_   = 0.0f;   ///< 上电零点偏移
 
     /* GOTO */
     float    gotoAbs_        = 0.0f;

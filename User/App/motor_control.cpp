@@ -16,10 +16,22 @@ void MotorControl::init()
     speed_measure_init(&sm_);
     mode_      = IDLE;
     targetRpm_ = 0.0f;
+
+    /* 上电当前位置记为 0 度 */
+    MT6816_Data enc = {};
+    /* 多读几次确保毛刺过滤器稳定拿到有效值 */
+    for (int i = 0; i < 3; i++)
+        mt6816_read(&enc);
+    zeroOffset_ = enc.angle;
+    lastAngle_  = 0.0f;  /* 校准后当前角度为 0 */
 }
 
 void MotorControl::measureTick(MT6816_Data *enc)
 {
+    /* 零点校准: 减去上电偏移 */
+    enc->angle -= zeroOffset_;
+    if (enc->angle < 0.0f) enc->angle += 360.0f;
+
     speed_measure_update(&sm_, enc);
 
     /* 圈数追踪 */
@@ -78,8 +90,9 @@ void MotorControl::controlTick(MT6816_Data *enc)
             stepper_set_speed(rpm);
         }
 
+        /* 到位后不切 IDLE，留在 GOTO 监控角度，外力推走自动拉回 */
         if (gotoDoneTicks_ >= DONE_TICKS)
-            mode_ = IDLE;
+            gotoDoneTicks_ = DONE_TICKS;  /* 保持 done，停在目标 */
         break;
     }
 

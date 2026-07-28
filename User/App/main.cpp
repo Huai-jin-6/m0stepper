@@ -6,7 +6,7 @@
  * 改 ID: 主机发 CMD_SET_ID = 0x07，写 Flash 永久生效
  */
 
-#define DEFAULT_ID  2
+#define DEFAULT_ID  3
 
 #include "main.hpp"
 #include "motor_control.hpp"
@@ -37,6 +37,7 @@ extern "C" void TIMA0_IRQHandler(void)
  *  电机控制任务 (prio 4, 1ms)
  *   编码器读取 + 测速 + 圈数追踪 + GOTO/速度/定时控制
  * ================================================================ */
+
 static void vMotorTask(void *pvParams)
 {
     TickType_t xLastWakeTime = xTaskGetTickCount();
@@ -44,7 +45,7 @@ static void vMotorTask(void *pvParams)
 
     while (1)
     {
-        MT6816_Data enc;
+        MT6816_Data enc = {};
         mt6816_read(&enc);
 
         xSemaphoreTake(g_mutex, portMAX_DELAY);
@@ -83,26 +84,31 @@ static void vCanTask(void *pvParams)
  * ================================================================ */
 static void vMonitorTask(void *pvParams)
 {
-    TickType_t xLastWakeTime = xTaskGetTickCount();
-
     while (1)
     {
-        xSemaphoreTake(g_mutex, portMAX_DELAY);
-        float target = g_motor.targetSpeed();
-        float actual = g_motor.speed();
-        float angle  = g_motor.angle();
-        xSemaphoreGive(g_mutex);
+        /* 闪 N 次 (设备号), 100ms ON/OFF */
+        for (int i = 0; i < g_motorId; i++) {
+            xSemaphoreTake(g_mutex, portMAX_DELAY);
+            float target = g_motor.targetSpeed();
+            float actual = g_motor.speed();
+            float angle  = g_motor.angle();
+            xSemaphoreGive(g_mutex);
 
-        BspCan::Status cs;
-        bsp_can.getStatus(&cs);
+            BspCan::Status cs;
+            bsp_can.getStatus(&cs);
 
-        bsp_led_toggle();
-        bsp_uart_printf("Tgt:%d.%d Act:%d.%d Ang:%d.%02d CAN T%d R%d %s\r\n",
-                        F1D(target), F1D(actual), F2D(angle),
-                        (int)cs.txErrCnt, (int)cs.rxErrCnt,
-                        cs.busOff ? "OFF" : "OK");
+            bsp_led_on();
+            bsp_uart_printf("Tgt:%d.%d Act:%d.%d Ang:%d.%02d CAN T%d R%d %s\r\n",
+                            F1D(target), F1D(actual), F2D(angle),
+                            (int)cs.txErrCnt, (int)cs.rxErrCnt,
+                            cs.busOff ? "OFF" : "OK");
+            vTaskDelay(pdMS_TO_TICKS(100));
 
-        vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(100));
+            bsp_led_off();
+            vTaskDelay(pdMS_TO_TICKS(100));
+        }
+        /* 闪完后灭 500ms */
+        vTaskDelay(pdMS_TO_TICKS(500));
     }
 }
 

@@ -50,6 +50,10 @@ STAT_ERROR  = 3
 
 STAT_NAMES = {0: "IDLE", 1: "MOVING", 2: "DONE", 3: "ERROR"}
 
+# 广播 + 多电机
+CAN_BROADCAST_ID = 0x300
+MULTI_SKIP       = 0x8000
+
 
 # ============================================================
 #  CAN 帧编解码
@@ -68,7 +72,7 @@ def build_can_frame(cmd: int, p1: int = 0, p2: int = 0, p3: int = 0) -> bytes:
     b = bytearray(8)
     b[0] = cmd
     struct.pack_into('>hhh', b, 1, p1, p2, p3)
-    b[7] = can_checksum(b)
+    b[7] = 0
     return bytes(b)
 
 
@@ -163,8 +167,8 @@ class M0Stepper:
         """
         self.ser = serial_port
         self.motor_id = motor_id
-        self._cmd_id  = 0x100 + motor_id
-        self._stat_id = 0x200 + motor_id
+        self._cmd_id  = 0x300 + motor_id
+        self._stat_id = 0x400 + motor_id
 
     # ---- 底层收发 ----
 
@@ -187,6 +191,42 @@ class M0Stepper:
                 if len(rest) == 15:
                     return unpack_uscan(b'\xAA' + rest)
         return None
+
+    # ---- 多电机广播 ----
+
+    def _send_multi(self, sub_cmd, p1=MULTI_SKIP, p2=MULTI_SKIP, p3=MULTI_SKIP):
+        """发送多电机命令 (广播ID=0x300)"""
+        import struct
+        d = bytearray(8)
+        d[0] = 0x08
+        d[1] = sub_cmd
+        struct.pack_into('>hhh', d, 2, p1, p2, p3)
+        frame = pack_usbcan(CAN_BROADCAST_ID, bytes(d))
+        self.ser.write(frame)
+
+    def multi_speed(self, rpm1=None, rpm2=None, rpm3=None):
+        """多电机速度控制: rpm1/rpm2/rpm3=None 表示跳过该电机"""
+        def enc(v):
+            return MULTI_SKIP if v is None else int(v * 10)
+        self._send_multi(CMD_SPEED, enc(rpm1), enc(rpm2), enc(rpm3))
+
+    def multi_move_to(self, ang1=None, ang2=None, ang3=None):
+        """多电机就近位置: ang1/ang2/ang3=None 表示跳过该电机"""
+        def enc(v):
+            return MULTI_SKIP if v is None else int(v * 100)
+        self._send_multi(CMD_POSITION, enc(ang1), enc(ang2), enc(ang3))
+
+    def multi_stop(self, m1=True, m2=True, m3=True):
+        """多电机停止: m1/m2/m3=True 停止, False 跳过"""
+        def enc(v):
+            return 0 if v else MULTI_SKIP
+        self._send_multi(CMD_STOP, enc(m1), enc(m2), enc(m3))
+
+    def multi_enable(self, en1=None, en2=None, en3=None):
+        """多电机使能: True=使能, False=失能, None=跳过"""
+        def enc(v):
+            return MULTI_SKIP if v is None else (1 if v else 0)
+        self._send_multi(CMD_ENABLE, enc(en1), enc(en2), enc(en3))
 
     # ---- 命令 ----
 
@@ -271,11 +311,9 @@ class M0Stepper:
         result = self._recv(timeout_ms=200)
         if result:
             can_id, data = result
-            ck = can_checksum(data)
-            if data[7] == ck:
-                state, ang, rpm, turns, _ = parse_status_frame(data)
-                return ang, rpm, turns, state
-        return 0.0, 0.0, 0, -1   # 超时/校验失败返回 -1 state
+            state, ang, rpm, turns, _ = parse_status_frame(data)
+            return ang, rpm, turns, state
+        return 0.0, 0.0, 0, -1
 
     def query_state(self) -> str:
         """查询状态 → 'IDLE'/'MOVING'/'DONE'/'ERROR'"""
@@ -330,7 +368,7 @@ if __name__ == '__main__':
     print("=== m0stepper CAN Command Frame Test ===\n")
 
     motor_id = 1
-    cmd_id   = 0x100 + motor_id
+    cmd_id   = 0x300 + motor_id
 
     tests = [
         ("SPEED +60 RPM",      build_can_frame(CMD_SPEED,    p1=600)),
